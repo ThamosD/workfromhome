@@ -287,9 +287,8 @@ footer a{color:var(--mut)} footer a:hover{color:var(--em)}
 
 <script>
 /* =========================================================
-   REMOTEJOBS v4 — HR panel removed entirely.
-   User-facing app only. See notes after the code for what
-   still works and what requires external admin actions.
+   REMOTEJOBS v5 — user-facing app, HR removed,
+   payment details updated to Opay / Virginia kachi.
    ========================================================= */
 
 /* ---------- 0. SECURITY LAYER ---------- */
@@ -332,14 +331,14 @@ const VALIDATORS = {
 };
 
 /* ---------- 1. CONFIG ----------
-   To change bank details, Telegram link, minimum withdrawal,
+   To change payment details, Telegram link, minimum withdrawal,
    referral bonus or subscription cycle, edit the values below
    and redeploy. There is no in-app settings panel.
 ----------------------------------- */
 const DEFAULT_SETTINGS = {
-  bankName: 'Moniepoint MFB',
-  accountName: 'Emmanuel Chiemezuo Okechukwu',
-  accountNumber: '5196853183',
+  bankName: 'Opay',
+  accountName: 'Virginia kachi',
+  accountNumber: '8107149171',
   telegram: 'https://t.me/Paymentverificationandsupport',
   minWithdraw: 2000,
   referralBonus: 500,
@@ -1533,8 +1532,8 @@ function viewActivate(){
         <h3>Awaiting verification</h3>
         <p class="muted small" style="margin:6px 0 14px">
           Your receipt was submitted. Our team will confirm your payment and activate your account.
-          If it has been more than a few hours, message support on Telegram with your phone number
-          <strong class="inline-code">${esc(u.phone)}</strong>.
+          If it has been more than a few hours, message us on Telegram with your registered
+          phone number <strong class="inline-code">${esc(u.phone)}</strong>.
         </p>
         <a class="btn primary" href="${esc(s.telegram)}" target="_blank" rel="noopener noreferrer">
           <i data-lucide="message-circle"></i> Contact support on Telegram
@@ -1566,7 +1565,8 @@ function viewActivate(){
       <div class="notice" style="margin:18px 0">
         <i data-lucide="info"></i>
         <div class="tiny" style="line-height:1.6">
-          After paying, send <strong>your receipt and this phone number (${esc(u.phone)})</strong> to our Telegram support.
+          After paying, send <strong>your receipt and your registered phone number
+          (${esc(u.phone)})</strong> to our Telegram support.
           Use the reference above as your transfer narration so we can match your payment.
         </div>
       </div>
@@ -1781,14 +1781,19 @@ async function migrateUsers(){
   if (changed) saveUsers(users);
 }
 
-/* Remove orphaned HR-related data from localStorage. */
-function cleanupOldHRData(){
+/* Clear stale settings from the old HR panel so the new
+   DEFAULT_SETTINGS (Opay / Virginia kachi) take effect. */
+function cleanupOldSettings(){
   try {
     DB.del('hrLockout');
     const saved = DB.get('settings', null);
-    if (saved && 'hrCode' in saved) {
-      delete saved.hrCode;
-      DB.set('settings', saved);
+    if (saved) {
+      const stale =
+        saved.bankName === 'Moniepoint MFB' ||
+        saved.accountNumber === '5196853183' ||
+        'hrCode' in saved ||
+        'supportPhone' in saved;
+      if (stale) DB.del('settings');
     }
   } catch (e) {}
 }
@@ -1805,7 +1810,7 @@ function checkSession(){
 function init(){
   seed();
   migrateUsers().catch(() => {});
-  cleanupOldHRData();
+  cleanupOldSettings();
   const session = checkSession();
   if (session && session.phone && getUsers()[session.phone]) {
     state.phone = session.phone;
